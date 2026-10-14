@@ -131,7 +131,7 @@ property its rows are tagged with.")
   (unless (executable-find "gh")
     (user-error "`gh' not found; install from https://cli.github.com")))
 
-(defun magit-gh--async-fetch (cmd dir callback &optional errback)
+(defun magit-gh--async-fetch (cmd dir callback &optional errback noparse)
   "Run CMD asynchronously in DIR, parse JSON output, and call CALLBACK.
 CMD is a shell command string (typically a gh CLI invocation).
 DIR is the working directory in which CMD runs; passing it
@@ -139,7 +139,8 @@ explicitly keeps the process directory independent of whichever
 buffer happens to be current when the process starts.
 CALLBACK is called with the parsed JSON data on success.
 ERRBACK is called with an error message on failure; if nil,
-a message is displayed instead."
+a message is displayed instead. If NOPARSE, the trimmed output is
+passed to CALLBACK as-is."
   (let* ((default-directory dir)
          (output (list ""))
          (stderr-buf (generate-new-buffer " *magit-gh-async-stderr*"))
@@ -160,10 +161,13 @@ a message is displayed instead."
                         (if (= (process-exit-status process) 0)
                             (condition-case err
                                 (let* ((trimmed (string-trim (car output)))
-                                       (data (json-parse-string
-                                              trimmed
-                                              :array-type 'list
-                                              :object-type 'alist)))
+                                       (data
+                                        (if noparse
+                                            trimmed
+                                          (json-parse-string
+                                           trimmed
+                                           :array-type 'list
+                                           :object-type 'alist))))
                                   (funcall callback data))
                               (json-parse-error
                                (let ((msg (format "magit-gh: %s"

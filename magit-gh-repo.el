@@ -441,7 +441,7 @@ The owner defaults to the owner of the current repository."
 (defun magit-gh-repo-list-view ()
   "View info for the repository at point in the repo list buffer."
   (interactive)
-  (if-let ((nwo (magit-gh--repo-nwo-at-point)))
+  (if-let* ((nwo (magit-gh--repo-nwo-at-point)))
       (let ((default-directory magit-gh-repo-list--repo-dir))
         (magit-gh-repo-view nwo))
     (user-error "No repository at point")))
@@ -449,7 +449,7 @@ The owner defaults to the owner of the current repository."
 (defun magit-gh-repo-list-browse ()
   "Open the repository at point in the browser."
   (interactive)
-  (if-let ((url (magit-gh--repo-url-at-point)))
+  (if-let* ((url (magit-gh--repo-url-at-point)))
       (if (string-empty-p url)
           (user-error "No URL for repository at point")
         (browse-url url))

@@ -200,9 +200,9 @@ so the branch change is immediately visible."
                       nil "*magit-gh-output*" nil)))
       (if (= exit-code 0)
           (progn
-            (when-let ((buf (get-buffer "*magit-gh: Pull Requests*")))
+            (when-let* ((buf (get-buffer "*magit-gh: Pull Requests*")))
               (quit-window nil (get-buffer-window buf)))
-            (when-let ((buf (get-buffer "*magit-gh: PR Status*")))
+            (when-let* ((buf (get-buffer "*magit-gh: PR Status*")))
               (quit-window nil (get-buffer-window buf)))
             (magit-status-setup-buffer default-directory)
             (message "Checked out PR #%d" number))
@@ -353,7 +353,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-list-checkout ()
   "Checkout the PR at point."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-list--repo-dir))
         (magit-gh--checkout-pr number))
     (user-error "No PR at point")))
@@ -361,7 +361,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-list-diff ()
   "View the diff for the PR at point."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-list--repo-dir))
         (magit-gh--show-pr-diff number))
     (user-error "No PR at point")))
@@ -369,7 +369,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-list-browse ()
   "Open the PR at point in the browser."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-list--repo-dir))
         (shell-command (format "gh pr view %d --web" number)))
     (user-error "No PR at point")))
@@ -394,6 +394,7 @@ Highlights the active state and dims the others."
     (define-key map (kbd "d") #'magit-gh-pr-status-diff)
     (define-key map (kbd "v") #'magit-gh-pr-status-browse)
     (define-key map (kbd "k") #'magit-gh-pr-status-checks)
+    (define-key map (kbd "m") #'magit-gh-pr-status-merge)
     (define-key map (kbd "n") #'magit-gh--next-item)
     (define-key map (kbd "p") #'magit-gh--previous-item)
     (define-key map (kbd "g") #'magit-gh-pr-status-refresh)
@@ -417,6 +418,7 @@ Highlights the active state and dims the others."
 \\[magit-gh-pr-status-diff]:diff  \
 \\[magit-gh-pr-status-browse]:browse  \
 \\[magit-gh-pr-status-checks]:checks  \
+\\[magit-gh-pr-status-merge]:merge  \
 \\[magit-gh-pr-status-refresh]:refresh  \
 \\[quit-window]:quit"))
   (hl-line-mode 1))
@@ -426,7 +428,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-status-checkout ()
   "Checkout the PR at point in the status buffer."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-status--repo-dir))
         (magit-gh--checkout-pr number))
     (user-error "No PR at point")))
@@ -434,7 +436,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-status-diff ()
   "View the diff for the PR at point in the status buffer."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-status--repo-dir))
         (magit-gh--show-pr-diff number))
     (user-error "No PR at point")))
@@ -442,7 +444,7 @@ Highlights the active state and dims the others."
 (defun magit-gh-pr-status-browse ()
   "Open the PR at point in the browser from the status buffer."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-status--repo-dir))
         (shell-command (format "gh pr view %d --web" number)))
     (user-error "No PR at point")))
@@ -819,6 +821,27 @@ If NUMBER is nil, show checks for the current branch's PR."
              (erase-buffer)
              (insert (propertize friendly 'face 'magit-gh-pr-review-changes-requested)))))))))
 
+(defcustom magit-gh-merge-type 'rebase
+  "a description"
+  :group 'magit-gh
+  :type '(choice (const :tag "Merge"  merge)
+                 (const :tag "Rebase" rebase)
+                 (const :tag "Squash" squash)))
+
+(defun magit-gh--merge-pr (number)
+  "Show CI checks for PR NUMBER.
+If NUMBER is nil, show checks for the current branch's PR."
+  (magit-gh--check-gh)
+  (let* ((repo-dir (magit-gh--repo-dir))
+         (default-directory repo-dir)
+         (cmd (format "gh pr merge --%s %s"
+                      (symbol-name magit-gh-merge-type)
+                      (number-to-string number))))
+    (magit-gh--async-fetch
+     cmd repo-dir
+     (lambda (_data) (message "PR merged: %d" number))
+     nil 'no-json)))
+
 (defun magit-gh-pr-checks ()
   "Show CI checks for the current branch's PR."
   (interactive)
@@ -827,7 +850,7 @@ If NUMBER is nil, show checks for the current branch's PR."
 (defun magit-gh-pr-list-checks ()
   "Show CI checks for the PR at point in the PR list buffer."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-list--repo-dir))
         (magit-gh--show-pr-checks number))
     (user-error "No PR at point")))
@@ -835,9 +858,17 @@ If NUMBER is nil, show checks for the current branch's PR."
 (defun magit-gh-pr-status-checks ()
   "Show CI checks for the PR at point in the PR status buffer."
   (interactive)
-  (if-let ((number (magit-gh--pr-number-at-point)))
+  (if-let* ((number (magit-gh--pr-number-at-point)))
       (let ((default-directory magit-gh-pr-status--repo-dir))
         (magit-gh--show-pr-checks number))
+    (user-error "No PR at point")))
+
+(defun magit-gh-pr-status-merge ()
+  "Merge the PR at point in the PR status buffer."
+  (interactive)
+  (if-let* ((number (magit-gh--pr-number-at-point)))
+      (let ((default-directory magit-gh-pr-status--repo-dir))
+        (magit-gh--merge-pr number))
     (user-error "No PR at point")))
 
 ;;; PR Checks Buffer Commands
@@ -845,7 +876,7 @@ If NUMBER is nil, show checks for the current branch's PR."
 (defun magit-gh-pr-checks-browse ()
   "Open the check at point in the browser."
   (interactive)
-  (if-let ((link (magit-gh--check-link-at-point)))
+  (if-let* ((link (magit-gh--check-link-at-point)))
       (if (string-empty-p link)
           (user-error "No link for check at point")
         (browse-url link))
@@ -989,7 +1020,7 @@ If NUMBER is nil, show checks for the current branch's PR."
 (defun magit-gh-actions-browse ()
   "Open the workflow run at point in the browser."
   (interactive)
-  (if-let ((url (magit-gh--run-url-at-point)))
+  (if-let* ((url (magit-gh--run-url-at-point)))
       (if (string-empty-p url)
           (user-error "No URL for run at point")
         (browse-url url))
