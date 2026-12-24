@@ -20,5 +20,5 @@ jobs:
         LOCAL_REPO: ${{ github.workspace }}
         RECIPE: (magit-gh :fetcher github :repo "jonathanchu/magit-gh")
         WARN_IS_ERROR: false
-        EXIST_OK: false
+        EXIST_OK: true
       run: echo $GITHUB_REF && make -C ~/melpazoid
